@@ -1,11 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using WindowsFormsApp1HostelEntryExitSystem.Forms;
 
-namespace WindowsFormsApp1HostelEntryExitSystem.For
+namespace WindowsFormsApp1HostelEntryExitSystem
 {
     internal static class Program
     {

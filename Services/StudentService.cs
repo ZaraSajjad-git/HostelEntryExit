@@ -1,4 +1,4 @@
-﻿
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using WindowsFormsApp1HostelEntryExitSystem.Data;
@@ -9,6 +9,21 @@ namespace WindowsFormsApp1HostelEntryExitSystem.Services
     public class StudentService
     {
         private HostelDbContext db = new HostelDbContext();
+
+        // ======= NAYA METHOD (Exit Transaction Record Save Karne Ke Liye) =======
+        public bool AddExitRecord(ExitRecord record)
+        {
+            try
+            {
+                db.ExitRecords.Add(record);
+                db.SaveChanges();
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
 
         // Add Student
         public bool AddStudent(Student student)

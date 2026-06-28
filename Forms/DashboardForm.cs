@@ -1,321 +1,552 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using WindowsFormsApp1HostelEntryExitSystem.Services;
+using WindowsFormsApp1HostelEntryExitSystem.Controls;
 
 namespace WindowsFormsApp1HostelEntryExitSystem.Forms
 {
     public class DashboardForm : Form
     {
+        // ── Services & State ──────────────────────────────────────────────────
         private StudentService studentService = new StudentService();
-
-        // Logged-in user ka naam yahan store hoga
         private string loggedInUser;
 
+        // ── Layout panels ─────────────────────────────────────────────────────
         private Panel sidebar;
         private Panel header;
         private Panel mainPanel;
 
+        // ── Stat labels (populated from DB) ───────────────────────────────────
         private Label lblTotalStudents;
         private Label lblInsideStudents;
         private Label lblOutsideStudents;
 
-        // Constructor username receive karega
+        // ── Active sidebar button tracker ─────────────────────────────────────
+        private Button _activeNav;
+
+        // ── Design Tokens ─────────────────────────────────────────────────────
+        private static readonly Color ColSidebar = Color.FromArgb(13, 18, 38);
+        private static readonly Color ColSidebarHov = Color.FromArgb(10, 132, 160);   // teal
+        private static readonly Color ColPrimary = Color.FromArgb(10, 132, 160);
+        private static readonly Color ColBackground = Color.FromArgb(236, 242, 247);
+        private static readonly Color ColSurface = Color.White;
+        private static readonly Color ColText = Color.FromArgb(28, 37, 48);
+        private static readonly Color ColTextMuted = Color.FromArgb(110, 126, 145);
+        private static readonly Color ColBorder = Color.FromArgb(210, 220, 230);
+
+        // Stat-card accent colours
+        private static readonly Color ColBlue = Color.FromArgb(59, 130, 246);
+        private static readonly Color ColGreen = Color.FromArgb(16, 185, 129);
+        private static readonly Color ColAmber = Color.FromArgb(245, 158, 11);
+
+        // Nav-card accent colours
+        private static readonly Color ColViolet = Color.FromArgb(99, 102, 241);
+        private static readonly Color ColCyan = Color.FromArgb(6, 182, 212);
+        private static readonly Color ColRed = Color.FromArgb(239, 68, 68);
+
+        private static readonly Font FontSidebarTitle = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Point);
+        private static readonly Font FontSidebarBtn = new Font("Segoe UI", 10, FontStyle.Regular, GraphicsUnit.Point);
+        private static readonly Font FontWelcome = new Font("Segoe UI", 18, FontStyle.Bold, GraphicsUnit.Point);
+        private static readonly Font FontSection = new Font("Segoe UI", 11, FontStyle.Bold, GraphicsUnit.Point);
+        private static readonly Font FontStatLabel = new Font("Segoe UI", 10, FontStyle.Regular, GraphicsUnit.Point);
+        private static readonly Font FontStatValue = new Font("Segoe UI", 30, FontStyle.Bold, GraphicsUnit.Point);
+        private static readonly Font FontNavTitle = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Point);
+        private static readonly Font FontNavSub = new Font("Segoe UI", 9, FontStyle.Regular, GraphicsUnit.Point);
+
+        // ── Constructor ───────────────────────────────────────────────────────
         public DashboardForm(string username)
         {
             loggedInUser = username;
-
             CreateDashboardUI();
             LoadDashboardData();
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        //  DATA
+        // ══════════════════════════════════════════════════════════════════════
         private void LoadDashboardData()
         {
-            lblTotalStudents.Text =
-                studentService.GetTotalStudents().ToString();
-
-            lblInsideStudents.Text =
-                studentService.GetInsideStudents().ToString();
-
-            lblOutsideStudents.Text =
-                studentService.GetOutsideStudents().ToString();
+            lblTotalStudents.Text = studentService.GetTotalStudents().ToString();
+            lblInsideStudents.Text = studentService.GetInsideStudents().ToString();
+            lblOutsideStudents.Text = studentService.GetOutsideStudents().ToString();
         }
 
+        // ══════════════════════════════════════════════════════════════════════
+        //  UI CONSTRUCTION
+        // ══════════════════════════════════════════════════════════════════════
         private void CreateDashboardUI()
         {
-            // ================= FORM =================
-
-            this.Text = "Hostel Entry Exit System";
+            this.Text = "Hostel Entry & Exit System – Dashboard";
             this.WindowState = FormWindowState.Maximized;
-            this.BackColor = Color.FromArgb(248, 250, 252);
+            this.BackColor = ColBackground;
+            this.MinimumSize = new Size(1100, 680);
+            this.Font = new Font("Segoe UI", 9, GraphicsUnit.Point);
 
-            // ================= SIDEBAR =================
+            BuildSidebar();
+            BuildHeader();
+            BuildMainPanel();
 
-            sidebar = new Panel();
-            sidebar.Dock = DockStyle.Left;
-            sidebar.Width = 260;
-            sidebar.BackColor = Color.FromArgb(15, 23, 42);
+            // Z-order matters: sidebar draws over Fill
+            this.Controls.Add(mainPanel);
+            this.Controls.Add(header);
+            this.Controls.Add(sidebar);
+        }
 
-            Label title = new Label();
-            title.Text = "🏨 HOSTEL\nSYSTEM";
-            title.ForeColor = Color.White;
-            title.Font = new Font("Segoe UI", 20, FontStyle.Bold);
-            title.Location = new Point(30, 40);
-            title.AutoSize = true;
-
-            Button btnStudents =
-                CreateMenuButton("👨‍🎓 Manage Students", 220);
-
-            Button btnEntry =
-                CreateMenuButton("➡ Entry System", 290);
-
-            Button btnExit =
-                CreateMenuButton("⬅ Exit System", 360);
-
-            Button btnLogout =
-                CreateMenuButton("🚪 Logout", 620);
-
-            // Sidebar Button Events
-
-            btnStudents.Click += (s, e) =>
+        // ── SIDEBAR ───────────────────────────────────────────────────────────
+        private void BuildSidebar()
+        {
+            sidebar = new Panel
             {
-                new StudentListForm().ShowDialog();
-                LoadDashboardData();
+                Dock = DockStyle.Left,
+                Width = 240,
+                BackColor = ColSidebar
             };
 
-            btnEntry.Click += (s, e) =>
+            // Brand block
+            Panel brand = new Panel
             {
-                new EntryForm().ShowDialog();
-                LoadDashboardData();
+                Size = new Size(240, 80),
+                Location = new Point(0, 0),
+                BackColor = Color.FromArgb(8, 12, 28)
             };
 
-            btnExit.Click += (s, e) =>
+            // Teal vertical accent
+            Panel brandAccent = new Panel
             {
-                new ExitForm().ShowDialog();
-                LoadDashboardData();
+                Size = new Size(4, 48),
+                Location = new Point(20, 16),
+                BackColor = ColPrimary
             };
+            brand.Controls.Add(brandAccent);
 
+            Label brandTitle = new Label
+            {
+                Text = "HOSTEL",
+                Font = new Font("Segoe UI", 15, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Color.White,
+                AutoSize = true,
+                Location = new Point(34, 14)
+            };
+            Label brandSub = new Label
+            {
+                Text = "Management System",
+                Font = new Font("Segoe UI", 7, FontStyle.Regular, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(148, 163, 184),
+                AutoSize = true,
+                Location = new Point(34, 38)
+            };
+            brand.Controls.Add(brandTitle);
+            brand.Controls.Add(brandSub);
+            sidebar.Controls.Add(brand);
+
+            // Section label
+            Label navLabel = new Label
+            {
+                Text = "NAVIGATION",
+                Font = new Font("Segoe UI", 7, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(100, 116, 139),
+                AutoSize = true,
+                Location = new Point(20, 100)
+            };
+            sidebar.Controls.Add(navLabel);
+
+            // Nav buttons
+            Button btnStudents = CreateSidebarButton("  Manage Students", "👨‍🎓", 125);
+            Button btnEntry = CreateSidebarButton("  Entry System", "➡", 178);
+            Button btnExit = CreateSidebarButton("  Exit System", "⬅", 231);
+
+            btnStudents.Click += OpenStudentList;
+            btnEntry.Click += OpenEntryForm;
+            btnExit.Click += OpenExitForm;
+
+            sidebar.Controls.Add(btnStudents);
+            sidebar.Controls.Add(btnEntry);
+            sidebar.Controls.Add(btnExit);
+
+            // Divider
+            Panel divider = new Panel
+            {
+                Size = new Size(200, 1),
+                Location = new Point(20, 295),
+                BackColor = Color.FromArgb(30, 41, 59)
+            };
+            sidebar.Controls.Add(divider);
+
+            // Logout at bottom
+            Button btnLogout = CreateSidebarButton("  Logout", "🚪", 310);
+            btnLogout.ForeColor = Color.FromArgb(252, 165, 165);   // soft red tint
             btnLogout.Click += (s, e) =>
             {
                 if (MessageBox.Show(
                     "Are you sure you want to logout?",
                     "Confirm Logout",
                     MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question)
-                    == DialogResult.Yes)
+                    MessageBoxIcon.Question) == DialogResult.Yes)
                 {
-                    LoginForm login = new LoginForm();
-                    login.Show();
-
+                    new LoginForm().Show();
                     this.Hide();
                 }
             };
-
-            sidebar.Controls.Add(title);
-            sidebar.Controls.Add(btnStudents);
-            sidebar.Controls.Add(btnEntry);
-            sidebar.Controls.Add(btnExit);
             sidebar.Controls.Add(btnLogout);
 
-            // ================= HEADER =================
-
-            header = new Panel();
-            header.Dock = DockStyle.Top;
-            header.Height = 90;
-            header.BackColor = Color.White;
-
-            Label welcome = new Label();
-            welcome.Text = $"Welcome, {loggedInUser} 👋";
-            welcome.Font = new Font("Segoe UI", 22, FontStyle.Bold);
-            welcome.ForeColor = Color.FromArgb(31, 41, 55);
-            welcome.Location = new Point(320, 25);
-            welcome.AutoSize = true;
-
-            header.Controls.Add(welcome);
-
-            // ================= MAIN PANEL =================
-
-            mainPanel = new Panel();
-            mainPanel.Dock = DockStyle.Fill;
-            mainPanel.BackColor = Color.FromArgb(248, 250, 252);
-
-            // Statistics Cards
-
-            Panel card1 = CreateCard(
-                "📚 Total Students",
-                new Point(60, 80),
-                Color.FromArgb(59, 130, 246));
-
-            Panel card2 = CreateCard(
-                "🏠 Students Inside",
-                new Point(380, 80),
-                Color.FromArgb(16, 185, 129));
-
-            Panel card3 = CreateCard(
-                "🚶 Students Outside",
-                new Point(700, 80),
-                Color.FromArgb(245, 158, 11));
-
-            lblTotalStudents = (Label)card1.Controls[1];
-            lblInsideStudents = (Label)card2.Controls[1];
-            lblOutsideStudents = (Label)card3.Controls[1];
-
-            // Navigation Cards
-
-            Panel nav1 = CreateBigCard(
-                "👨‍🎓\nManage Students",
-                new Point(60, 300),
-                Color.FromArgb(99, 102, 241));
-
-            Panel nav2 = CreateBigCard(
-                "➡\nEntry System",
-                new Point(380, 300),
-                Color.FromArgb(6, 182, 212));
-
-            Panel nav3 = CreateBigCard(
-                "⬅\nExit System",
-                new Point(700, 300),
-                Color.FromArgb(239, 68, 68));
-
-            // Card Click Events
-
-            nav1.Click += OpenStudentList;
-            nav1.Controls[0].Click += OpenStudentList;
-
-            nav2.Click += OpenEntryForm;
-            nav2.Controls[0].Click += OpenEntryForm;
-
-            nav3.Click += OpenExitForm;
-            nav3.Controls[0].Click += OpenExitForm;
-
-            mainPanel.Controls.Add(card1);
-            mainPanel.Controls.Add(card2);
-            mainPanel.Controls.Add(card3);
-
-            mainPanel.Controls.Add(nav1);
-            mainPanel.Controls.Add(nav2);
-            mainPanel.Controls.Add(nav3);
-
-            this.Controls.Add(mainPanel);
-            this.Controls.Add(header);
-            this.Controls.Add(sidebar);
+            // Version footer fixed alignment using Bottom anchor
+            Label ver = new Label
+            {
+                Text = "v1.0.0",
+                Font = new Font("Segoe UI", 7, FontStyle.Regular, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(71, 85, 105),
+                AutoSize = true,
+                Location = new Point(20, sidebar.Height - 30),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left
+            };
+            sidebar.Controls.Add(ver);
         }
 
-        // ================= EVENTS =================
+        private Button CreateSidebarButton(string text, string emoji, int top)
+        {
+            var btn = new Button
+            {
+                Text = emoji + text,
+                Size = new Size(200, 44),
+                Location = new Point(20, top),
+                FlatStyle = FlatStyle.Flat,
+                ForeColor = Color.FromArgb(203, 213, 225),
+                BackColor = Color.Transparent,
+                Font = FontSidebarBtn,
+                Cursor = Cursors.Hand,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(8, 0, 0, 0)
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(25, 35, 58);
+            btn.MouseEnter += (s, e) =>
+            {
+                btn.BackColor = Color.FromArgb(25, 35, 58);
+                btn.ForeColor = Color.White;
+            };
+            btn.MouseLeave += (s, e) =>
+            {
+                if (_activeNav != btn)
+                {
+                    btn.BackColor = Color.Transparent;
+                    btn.ForeColor = Color.FromArgb(203, 213, 225);
+                }
+            };
+            return btn;
+        }
 
+        // ── HEADER ────────────────────────────────────────────────────────────
+        private void BuildHeader()
+        {
+            header = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 70,
+                BackColor = ColSurface
+            };
+
+            header.Paint += (s, e) =>
+            {
+                using (var pen = new Pen(ColBorder, 1))
+                    e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1);
+            };
+
+            Label welcome = new Label
+            {
+                Text = $"Welcome back, {loggedInUser} 👋",
+                Font = FontWelcome,
+                ForeColor = ColText,
+                AutoSize = true,
+                Location = new Point(24, 20),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
+            };
+            header.Controls.Add(welcome);
+
+            // Dynamically anchored to the right edge to avoid layout drift
+            Label lblDate = new Label
+            {
+                Text = DateTime.Now.ToString("dddd, dd MMMM yyyy"),
+                Font = new Font("Segoe UI", 9, FontStyle.Regular, GraphicsUnit.Point),
+                ForeColor = ColTextMuted,
+                AutoSize = true,
+                Location = new Point(header.Width - 280, 26),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            header.Controls.Add(lblDate);
+
+            Button btnRefresh = new Button
+            {
+                Text = "⟳  Refresh",
+                Size = new Size(100, 32),
+                Location = new Point(header.Width - 124, 19),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = ColPrimary,
+                BackColor = Color.FromArgb(232, 246, 249),
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnRefresh.FlatAppearance.BorderColor = Color.FromArgb(180, 220, 230);
+            btnRefresh.FlatAppearance.BorderSize = 1;
+            btnRefresh.Click += (s, e) => LoadDashboardData();
+            header.Controls.Add(btnRefresh);
+        }
+
+        // ── MAIN PANEL ────────────────────────────────────────────────────────
+        private void BuildMainPanel()
+        {
+            mainPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = ColBackground,
+                Padding = new Padding(28, 24, 28, 24),
+                AutoScroll = true
+            };
+
+            // Main layout structural table splitting rows proportionally
+            TableLayoutPanel outerLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 440,
+                ColumnCount = 1,
+                RowCount = 4,
+                BackColor = Color.Transparent
+            };
+            outerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35f));  // Overview Header Label
+            outerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150f)); // Stat Grid Row
+            outerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45f));  // Quick Actions Header Label
+            outerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 180f)); // Nav Grid Row
+            mainPanel.Controls.Add(outerLayout);
+
+            // 1. Section: Stats Header
+            Label statsHeader = new Label
+            {
+                Text = "Overview",
+                Font = FontSection,
+                ForeColor = ColTextMuted,
+                AutoSize = true,
+                Margin = new Padding(0, 10, 0, 0)
+            };
+            outerLayout.Controls.Add(statsHeader, 0, 0);
+
+            // Grid for Overview cards
+            TableLayoutPanel statsGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 1,
+                Margin = new Padding(0)
+            };
+            statsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            statsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            statsGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            outerLayout.Controls.Add(statsGrid, 0, 1);
+
+            Panel card1 = CreateStatCard("Total Students", "📚", ColBlue, out lblTotalStudents);
+            Panel card2 = CreateStatCard("Inside Hostel", "🏠", ColGreen, out lblInsideStudents);
+            Panel card3 = CreateStatCard("Outside Hostel", "🚶", ColAmber, out lblOutsideStudents);
+
+            statsGrid.Controls.Add(card1, 0, 0);
+            statsGrid.Controls.Add(card2, 1, 0);
+            statsGrid.Controls.Add(card3, 2, 0);
+
+            // 2. Section: Quick Actions Header
+            Label actHeader = new Label
+            {
+                Text = "Quick Actions",
+                Font = FontSection,
+                ForeColor = ColTextMuted,
+                AutoSize = true,
+                Margin = new Padding(0, 20, 0, 0)
+            };
+            outerLayout.Controls.Add(actHeader, 0, 2);
+
+            // Grid for Quick Action Nav Cards
+            TableLayoutPanel navGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 1,
+                Margin = new Padding(0)
+            };
+            navGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            navGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            navGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            outerLayout.Controls.Add(navGrid, 0, 3);
+
+            Panel nav1 = CreateNavCard("Manage Students", "👨‍🎓", "Add, view and edit student records", ColViolet);
+            Panel nav2 = CreateNavCard("Entry System", "➡", "Record student entry into hostel", ColCyan);
+            Panel nav3 = CreateNavCard("Exit System", "⬅", "Record student exit from hostel", ColRed);
+
+            nav1.Click += OpenStudentList;
+            nav2.Click += OpenEntryForm;
+            nav3.Click += OpenExitForm;
+
+            foreach (Control c in nav1.Controls) c.Click += OpenStudentList;
+            foreach (Control c in nav2.Controls) c.Click += OpenEntryForm;
+            foreach (Control c in nav3.Controls) c.Click += OpenExitForm;
+
+            navGrid.Controls.Add(nav1, 0, 0);
+            navGrid.Controls.Add(nav2, 1, 0);
+            navGrid.Controls.Add(nav3, 2, 0);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════
+        //  CARD FACTORIES
+        // ══════════════════════════════════════════════════════════════════════
+
+        // Small stat card (Overview row)
+        private Panel CreateStatCard(string title, string emoji, Color accent, out Label valueLabel)
+        {
+            var card = new RoundedPanel(14)
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 16, 0),
+                BackColor = ColSurface
+            };
+
+            Panel stripe = new Panel
+            {
+                Size = new Size(5, 130),
+                Location = new Point(0, 0),
+                BackColor = accent,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left
+            };
+            card.Controls.Add(stripe);
+
+            Label badge = new Label
+            {
+                Text = emoji,
+                Font = new Font("Segoe UI", 22, GraphicsUnit.Point),
+                AutoSize = true,
+                Location = new Point(22, 14),
+                BackColor = Color.Transparent
+            };
+            card.Controls.Add(badge);
+
+            Label lbl = new Label
+            {
+                Text = title,
+                Font = FontStatLabel,
+                ForeColor = ColTextMuted,
+                AutoSize = true,
+                Location = new Point(22, 58),
+                BackColor = Color.Transparent
+            };
+            card.Controls.Add(lbl);
+
+            valueLabel = new Label
+            {
+                Text = "–",
+                Font = FontStatValue,
+                ForeColor = accent,
+                AutoSize = true,
+                Location = new Point(18, 74),
+                BackColor = Color.Transparent
+            };
+            card.Controls.Add(valueLabel);
+
+            return card;
+        }
+
+        // Large nav card (Quick Actions row)
+        private Panel CreateNavCard(string title, string emoji, string subtitle, Color accent)
+        {
+            var card = new RoundedPanel(14)
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 0, 16, 0),
+                BackColor = ColSurface,
+                Cursor = Cursors.Hand
+            };
+
+            Panel topBar = new Panel
+            {
+                Height = 5,
+                Dock = DockStyle.Top,
+                BackColor = accent
+            };
+            card.Controls.Add(topBar);
+
+            Label eml = new Label
+            {
+                Text = emoji,
+                Font = new Font("Segoe UI", 28, GraphicsUnit.Point),
+                AutoSize = true,
+                Location = new Point(20, 16),
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand
+            };
+            card.Controls.Add(eml);
+
+            Label lbl = new Label
+            {
+                Text = title,
+                Font = FontNavTitle,
+                ForeColor = ColText,
+                AutoSize = true,
+                Location = new Point(20, 72),
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand
+            };
+            card.Controls.Add(lbl);
+
+            Label sub = new Label
+            {
+                Text = subtitle,
+                Font = FontNavSub,
+                ForeColor = ColTextMuted,
+                AutoSize = false,
+                Size = new Size(200, 40),
+                Location = new Point(20, 104),
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+            card.Controls.Add(sub);
+
+            Label arrow = new Label
+            {
+                Text = "→",
+                Font = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = accent,
+                AutoSize = true,
+                Location = new Point(card.Width - 35, 72),
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            card.Controls.Add(arrow);
+
+            Color hoverBg = Color.FromArgb(248, 250, 252);
+            card.MouseEnter += (s, e) => card.BackColor = hoverBg;
+            card.MouseLeave += (s, e) => card.BackColor = ColSurface;
+            foreach (Control c in card.Controls)
+            {
+                c.MouseEnter += (s, e) => card.BackColor = hoverBg;
+                c.MouseLeave += (s, e) => card.BackColor = ColSurface;
+            }
+
+            return card;
+        }
+
+        // ── EVENT HANDLERS ───────────────────────────────────────────────────
         private void OpenStudentList(object sender, EventArgs e)
         {
             new StudentListForm().ShowDialog();
             LoadDashboardData();
         }
-
         private void OpenEntryForm(object sender, EventArgs e)
         {
             new EntryForm().ShowDialog();
             LoadDashboardData();
         }
-
         private void OpenExitForm(object sender, EventArgs e)
         {
             new ExitForm().ShowDialog();
             LoadDashboardData();
-        }
-
-        // ================= SIDEBAR BUTTON =================
-
-        private Button CreateMenuButton(string text, int top)
-        {
-            Button btn = new Button();
-
-            btn.Text = text;
-            btn.Size = new Size(220, 50);
-            btn.Location = new Point(20, top);
-
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.FlatAppearance.BorderSize = 0;
-
-            btn.ForeColor = Color.White;
-            btn.BackColor = Color.FromArgb(15, 23, 42);
-
-            btn.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-            btn.Cursor = Cursors.Hand;
-
-            btn.MouseEnter += (s, e) =>
-            {
-                btn.BackColor = Color.FromArgb(37, 99, 235);
-            };
-
-            btn.MouseLeave += (s, e) =>
-            {
-                btn.BackColor = Color.FromArgb(15, 23, 42);
-            };
-
-            return btn;
-        }
-
-        // ================= SMALL CARD =================
-
-        private Panel CreateCard(string title, Point location, Color color)
-        {
-            Panel p = new Panel();
-
-            p.Size = new Size(280, 140);
-            p.Location = location;
-            p.BackColor = color;
-
-            Label t = new Label();
-            t.Text = title;
-            t.ForeColor = Color.White;
-            t.Font = new Font("Segoe UI", 12, FontStyle.Bold);
-            t.Location = new Point(20, 20);
-            t.AutoSize = true;
-
-            Label v = new Label();
-            v.Text = "0";
-            v.ForeColor = Color.White;
-            v.Font = new Font("Segoe UI", 32, FontStyle.Bold);
-            v.Location = new Point(20, 60);
-            v.AutoSize = true;
-
-            p.Controls.Add(t);
-            p.Controls.Add(v);
-
-            return p;
-        }
-
-        // ================= BIG CARD =================
-
-        private Panel CreateBigCard(string text, Point location, Color color)
-        {
-            Panel p = new Panel();
-
-            p.Size = new Size(280, 170);
-            p.Location = location;
-            p.BackColor = color;
-            p.Cursor = Cursors.Hand;
-
-            p.MouseEnter += (s, e) =>
-            {
-                p.BackColor = ControlPaint.Light(color, 0.2f);
-            };
-
-            p.MouseLeave += (s, e) =>
-            {
-                p.BackColor = color;
-            };
-
-            Label lbl = new Label();
-            lbl.Text = text;
-            lbl.ForeColor = Color.White;
-            lbl.Font = new Font("Segoe UI", 15, FontStyle.Bold);
-            lbl.Dock = DockStyle.Fill;
-            lbl.TextAlign = ContentAlignment.MiddleCenter;
-            lbl.Cursor = Cursors.Hand;
-            lbl.BackColor = Color.Transparent;
-
-            p.Controls.Add(lbl);
-
-            return p;
         }
     }
 }

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
-
+using WindowsFormsApp1HostelEntryExitSystem.Controls;
 namespace WindowsFormsApp1HostelEntryExitSystem.Forms
 {
     public class EntryExitForm : Form
